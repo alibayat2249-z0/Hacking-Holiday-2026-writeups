@@ -1,0 +1,83 @@
+## Hey Everybody This is Z0niC, I'm a beginner in cybersecurity and web pentest , Trying to get better Every day.
+## ^^ Hope you enjoy Hacking
+
+Out Challenge from here on get's harder a bit so we have to try a bit harder then.
+
+as you can see this time we have some kind of gray-box app with provided source code of the application.
+so let's get a good look at the source code and what it has to tell us :
+
+First of all start with readme File, it's a guide for this source code and you will understand how's structure of this code and where you should start to look.
+
+we have a lot of php files, which tells us about web-app coding language, ofc for me like a lot of you: I don't know anything about php :D then I have to learn it now with this code sample.
+
+so I started using AI for guidance and helping me to read codes and understand them completely. when you have this kind of source codes there is a lot of code files and structures that may waste your time a lot. so here's the first question I had when I was playing this challenge : what if I face an application in real world and there is a huge unknown source code file for it which uses multiple coding languages that I may or not know them. where should I get start ?! 
+
+the answer to that question is , first of all you must look for places with Highest probability of risk occurrence for application. 
+for example in this case we have : login.php - register.php - validator.php - config.php - checkerService ( checker most has some validation as it's name says its checking something ) , in some cases we may have admin files and etc
+
+so always sharpen your eyes for files which they're vulnerablities has high impact on the application.
+
+ after searching and looking at the code for hours and trying to understand the flow to be honest I had nothing. and no idea what is vulnerable in this application, so after trying myself and failing I asked AI for some help and it noticed something interesting which I overlooked , in Validator file we have a small different between two regex : 
+
+ 
+    public static function registrationDisplayName(string $displayName): bool
+    {
+        // Asterisks are officially "snowflakes" in the North Pole style guide.
+        return preg_match('/\A[a-zA-Z0-9 .*\-_]+\z/D', $displayName) === 1
+            && strlen($displayName) >= 2
+            && strlen($displayName) <= 48;
+    }
+
+    public static function profileDisplayName(string $displayName): bool
+    {
+        // Legacy names get snowflakes too. Nothing ever goes wrong with extra Christmas spirit.
+        return preg_match('/\A[a-zA-z0-9 .*\-_]+\z/D', $displayName) === 1
+            && strlen($displayName) >= 2
+            && strlen($displayName) <= 48;
+    }
+
+
+look at the small z in second regex. so if you do a research about it or give it to AI , it will tell you that you can use some characters in profileDisplayName function which it's functionality is used in editing Display name in profile , these characters are : [ ] \ ^ _ ` *
+
+cool but how's that gonna help me ? hmmm let's dig deeper in code and see where it is used.
+oh look in checkerService it's using  displayName : 
+
+        $command = $this->checkerPath . ' "' . $message . ' from ' . $displayName . '"';
+
+but what is this code ? $this->checkerPath is a property of current object which probably containing a program's path (in config.php checker path is pointing at christmas-checker.sh)
+
+in php language . character is a concatenating character, we use it to concatenate strings.
+next is a double quote inside quotes and then we have a message + from + displayName , and closing double quotes. so basically we are using checker.sh to display kind of message with our displayName in result.
+
+now lets take a look at checker.sh file too : 
+
+#!/bin/sh
+
+message=${1-}
+
+# Check the complete rendered line, including the elf's display name.
+if printf '%s\n' "$message" | grep -Eiq '(grinch|hex|flag|humbug|naughty|coal|scrooge|miserable|hate|ruin|stupid|awful|cancel christmas)'; then
+    printf 'false\n'
+    exit 1
+fi
+
+printf '%s\n' "$message"
+exit 0
+
+
+so checker is getting our whole sentence which includes message and displayName , then checks it whether it contains any words from this list or not (grinch|hex|flag|humbug|naughty|coal|scrooge|miserable|hate|ruin|stupid|awful|cancel christmas), if it has any of these words then it would make exit variable 1 which later on will make an error in GiftTagService.php and shows this message : That wording belongs on the naughty list. Please make your message more festive.
+
+anyway, that checker is a bash shell script. we have quotations in it, and we can use some characters in displayName, first time I see that I thought I can escape quotation by using \ and then maybe I can inject bash commands myself. but it didn't work ofcourse because no matter what you do , you get inside the double quote again. the thing is later on I find out that there is another way to use bash commands without $ character which we cannot use. and that is using backticks ``. so inside the backtick we can escape quotations and use bash commands.
+
+then I started to use some simple bash commands like pwd , whoami and etc ... but when I tried something like ls -la , or cat flag.txt ( which is written in robots.txt there is a flag.txt in public directory but we're not allowed to see it ) it showed me the error message.
+because the message is getting filtered after we create tag ( after executing the bash code ) so it does not let us read the flag.txt
+
+i can see hex is also forbidden so I cannot use it too. but I can use base64 command, it's not in the list.
+
+but how I can point at exact flag.txt when it's in forbidden list ? hmm , that's when I find out i can do something like this tricky filename pattern : 
+
+base64 fla*.txt
+
+* : is a wildcard that matches zero or more characters ( it basically includes everycharacter , so it's something like this  : flaa.txt , flab.txt,  ... flag.txt   -> everything that has fla before it , is considered in it's result )
+
+and then congratulation you have just achieved the flag by understanding code, flaw in regex, using it in your own benefit and injecting bash command into the system.

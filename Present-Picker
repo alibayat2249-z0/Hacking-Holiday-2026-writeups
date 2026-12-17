@@ -1,0 +1,24 @@
+
+## Hey Everybody This is Z0niC, I'm a beginner in cybersecurity and web pentest , Trying to get better Every day.
+## ^^ Hope you enjoy Hacking
+
+so Let's get to the Challenge, This Challenge is Kinda Tricky because its considered completely Black Box I think.
+
+We have 300 candy as credits in our target website and the objective here is to buy a 1k candy item.
+Buying Feature of each item has a Parameter called `quantity` which as it's name describe is amount of that item we want to buy.
+so let's think about it's code for a second, hmmm there is a quantity parameter and each item has a price ofc.
+so backend must somehow calculate the price of each buying request and reduce it from our current currency which is candy.
+
+for example it's backend code might look like something like this : 
+function calculate-price(quantity, price) {
+    const result = quantity * price
+    return result
+}
+
+( Request look like this : csrf_token=2cd4942eaf79fbb184053d124c531be7d7a98aba49a70ef4&product_id=8&quantity=1 )
+
+so our price is 1000 candy but we only have 300 , well we can't manipulate price because it's not in our request and it's handling it from backend, but we can manipulate quantity. what if we change it to 0.1 , in that case the result will be 100 candy.
+so if we test it we can see there is no validation on quantity parameter and we can bypass it by changing it and get the Flag.
+
+
+## What's the Lesson here ? Try to understand what is application doing , what's happening behind the scene and test your theories.
